@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Analyzer Tool</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    .section {
+      margin-bottom: 30px;
+      padding: 20px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      background: #f9f9f9;
+    }
+    h2 {
+      margin-top: 0;
+      color: #333;
+    }
+    button {
+      background: #0066cc;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-right: 10px;
+    }
+    button:hover {
+      background: #0052a3;
+    }
+    pre {
+      background: #fff;
+      padding: 15px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 12px;
+      border: 1px solid #ddd;
+    }
+    .instructions {
+      background: #fff3cd;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 20px;
+      border: 1px solid #ffc107;
+    }
+    .output {
+      margin-top: 15px;
+      display: none;
+    }
+    .output.show {
+      display: block;
+    }
+    .copy-btn {
+      background: #28a745;
+      margin-top: 10px;
+    }
+    .copy-btn:hover {
+      background: #218838;
+    }
+  </style>
+</head>
+<body>
+  <h1>Dashboard Analysis Tool</h1>
+  
+  <div class="instructions">
+    <strong>Instructions:</strong>
+    <ol>
+      <li>Open the Project Amplifi Dashboard in a new tab</li>
+      <li>Open DevTools Console (F12, then click Console tab)</li>
+      <li>Copy and paste this entire HTML file's script section into the console</li>
+      <li>Or use the buttons below to run each analysis individually</li>
+    </ol>
+  </div>
+
+  <div class="section">
+    <h2>1. Extract Color Palette</h2>
+    <p>Analyzes all colors used in the dashboard</p>
+    <button onclick="extractColors()">Extract Colors</button>
+    <div id="colors-output" class="output"></div>
+  </div>
+
+  <div class="section">
+    <h2>2. Extract Typography</h2>
+    <p>Analyzes all font families, sizes, and weights</p>
+    <button onclick="extractTypography()">Extract Typography</button>
+    <div id="typography-output" class="output"></div>
+  </div>
+
+  <div class="section">
+    <h2>3. Extract Spacing</h2>
+    <p>Analyzes padding, margin, and gap values</p>
+    <button onclick="extractSpacing()">Extract Spacing</button>
+    <div id="spacing-output" class="output"></div>
+  </div>
+
+  <div class="section">
+    <h2>4. Extract Layout Structure</h2>
+    <p>Analyzes the DOM structure and major layout components</p>
+    <button onclick="extractLayout()">Extract Layout</button>
+    <div id="layout-output" class="output"></div>
+  </div>
+
+  <div class="section">
+    <h2>5. Extract Component Styles</h2>
+    <p>Select an element on the page and get its complete style profile</p>
+    <button onclick="enableInspector()">Enable Inspector Mode</button>
+    <button onclick="disableInspector()">Disable Inspector</button>
+    <div id="inspector-output" class="output"></div>
+  </div>
+
+  <div class="section">
+    <h2>6. Extract All Data (Complete Analysis)</h2>
+    <p>Runs all analyses and generates a complete design system</p>
+    <button onclick="extractAll()">Extract Everything</button>
+    <button class="copy-btn" onclick="copyAllData()">Copy All Data</button>
+    <div id="all-output" class="output"></div>
+  </div>
+
+  <script>
+    let allData = {};
+
+    // Utility to convert rgb to hex
+    function rgbToHex(rgb) {
+      if (!rgb || rgb === 'rgba(0, 0, 0, 0)' || rgb === 'transparent') return null;
+      const matches = rgb.match(/\d+/g);
+      if (!matches) return rgb;
+      const [r, g, b, a] = matches.map(Number);
+      if (a !== undefined && a < 1) {
+        return `rgba(${r}, ${g}, ${b}, ${a})`;
+      }
+      return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Extract all colors
+    function extractColors() {
+      const allElements = document.querySelectorAll('*');
+      const colorMap = {
+        text: new Set(),
+        background: new Set(),
+        border: new Set()
+      };
+
+      allElements.forEach(el => {
+        const styles = window.getComputedStyle(el);
+        
+        const textColor = rgbToHex(styles.color);
+        if (textColor) colorMap.text.add(textColor);
+
+        const bgColor = rgbToHex(styles.backgroundColor);
+        if (bgColor) colorMap.background.add(bgColor);
+
+        const borderColor = rgbToHex(styles.borderColor);
+        if (borderColor) colorMap.border.add(borderColor);
+      });
+
+      const result = {
+        textColors: Array.from(colorMap.text).sort(),
+        backgroundColors: Array.from(colorMap.background).sort(),
+        borderColors: Array.from(colorMap.border).sort()
+      };
+
+      allData.colors = result;
+      displayOutput('colors-output', result);
+    }
+
+    // Extract typography
+    function extractTypography() {
+      const allElements = document.querySelectorAll('*');
+      const fontData = {
+        families: new Set(),
+        sizes: new Set(),
+        weights: new Set(),
+        lineHeights: new Set(),
+        combinations: new Map()
+      };
+
+      allElements.forEach(el => {
+        const styles = window.getComputedStyle(el);
+        const family = styles.fontFamily;
+        const size = styles.fontSize;
+        const weight = styles.fontWeight;
+        const lineHeight = styles.lineHeight;
+
+        fontData.families.add(family);
+        fontData.sizes.add(size);
+        fontData.weights.add(weight);
+        fontData.lineHeights.add(lineHeight);
+
+        const combo = `${family} | ${size} | ${weight}`;
+        fontData.combinations.set(combo, (fontData.combinations.get(combo) || 0) + 1);
+      });
+
+      const result = {
+        fontFamilies: Array.from(fontData.families),
+        fontSizes: Array.from(fontData.sizes).sort((a, b) => 
+          parseFloat(a) - parseFloat(b)
+        ),
+        fontWeights: Array.from(fontData.weights).sort((a, b) => a - b),
+        lineHeights: Array.from(fontData.lineHeights).sort(),
+        commonCombinations: Array.from(fontData.combinations.entries())
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 20)
+          .map(([combo, count]) => ({ combo, count }))
+      };
+
+      allData.typography = result;
+      displayOutput('typography-output', result);
+    }
+
+    // Extract spacing
+    function extractSpacing() {
+      const allElements = document.querySelectorAll('*');
+      const spacingData = {
+        padding: new Set(),
+        margin: new Set(),
+        gap: new Set(),
+        borderRadius: new Set()
+      };
+
+      allElements.forEach(el => {
+        const styles = window.getComputedStyle(el);
+        
+        if (styles.padding !== '0px') spacingData.padding.add(styles.padding);
+        if (styles.margin !== '0px') spacingData.margin.add(styles.margin);
+        if (styles.gap !== 'normal') spacingData.gap.add(styles.gap);
+        if (styles.borderRadius !== '0px') spacingData.borderRadius.add(styles.borderRadius);
+      });
+
+      const result = {
+        paddingValues: Array.from(spacingData.padding).sort(),
+        marginValues: Array.from(spacingData.margin).sort(),
+        gapValues: Array.from(spacingData.gap).sort(),
+        borderRadiusValues: Array.from(spacingData.borderRadius).sort()
+      };
+
+      allData.spacing = result;
+      displayOutput('spacing-output', result);
+    }
+
+    // Extract layout structure
+    function extractLayout() {
+      const body = document.body;
+      const mainLayout = {
+        bodyStyles: {},
+        mainContainers: [],
+        headers: [],
+        sidebars: [],
+        footers: []
+      };
+
+      // Body styles
+      const bodyStyles = window.getComputedStyle(body);
+      mainLayout.bodyStyles = {
+        backgroundColor: rgbToHex(bodyStyles.backgroundColor),
+        fontFamily: bodyStyles.fontFamily,
+        fontSize: bodyStyles.fontSize,
+        lineHeight: bodyStyles.lineHeight
+      };
+
+      // Find main structural elements
+      const possibleHeaders = document.querySelectorAll('header, [role="banner"], nav');
+      possibleHeaders.forEach(el => {
+        const rect = el.getBoundingClientRect();
+        const styles = window.getComputedStyle(el);
+        mainLayout.headers.push({
+          tag: el.tagName.toLowerCase(),
+          id: el.id,
+          classes: Array.from(el.classList),
+          dimensions: { width: rect.width, height: rect.height },
+          position: styles.position,
+          zIndex: styles.zIndex,
+          backgroundColor: rgbToHex(styles.backgroundColor)
+        });
+      });
+
+      // Find sidebars
+      const possibleSidebars = document.querySelectorAll('aside, [role="navigation"], .sidebar, [class*="sidebar"]');
+      possibleSidebars.forEach(el => {
+        const rect = el.getBoundingClientRect();
+        const styles = window.getComputedStyle(el);
+        mainLayout.sidebars.push({
+          tag: el.tagName.toLowerCase(),
+          id: el.id,
+          classes: Array.from(el.classList),
+          dimensions: { width: rect.width, height: rect.height },
+          position: styles.position,
+          backgroundColor: rgbToHex(styles.backgroundColor)
+        });
+      });
+
+      // Find main content areas
+      const possibleMains = document.querySelectorAll('main, [role="main"], .content, [class*="content"]');
+      possibleMains.forEach(el => {
+        const rect = el.getBoundingClientRect();
+        const styles = window.getComputedStyle(el);
+        mainLayout.mainContainers.push({
+          tag: el.tagName.toLowerCase(),
+          id: el.id,
+          classes: Array.from(el.classList),
+          dimensions: { width: rect.width, height: rect.height },
+          padding: styles.padding,
+          backgroundColor: rgbToHex(styles.backgroundColor)
+        });
+      });
+
+      allData.layout = mainLayout;
+      displayOutput('layout-output', mainLayout);
+    }
+
+    // Inspector mode
+    let inspectorEnabled = false;
+    let lastInspectedElement = null;
+
+    function enableInspector() {
+      inspectorEnabled = true;
+      document.body.style.cursor = 'crosshair';
+      
+      document.addEventListener('mouseover', highlightElement);
+      document.addEventListener('click', inspectElement);
+      
+      displayOutput('inspector-output', { 
+        message: 'Inspector enabled. Click any element to inspect it.'
+      });
+    }
+
+    function disableInspector() {
+      inspectorEnabled = false;
+      document.body.style.cursor = 'default';
+      
+      document.removeEventListener('mouseover', highlightElement);
+      document.removeEventListener('click', inspectElement);
+      
+      if (lastInspectedElement) {
+        lastInspectedElement.style.outline = '';
+      }
+    }
+
+    function highlightElement(e) {
+      if (!inspectorEnabled) return;
+      if (lastInspectedElement) {
+        lastInspectedElement.style.outline = '';
+      }
+      e.target.style.outline = '2px solid #0066cc';
+      lastInspectedElement = e.target;
+    }
+
+    function inspectElement(e) {
+      if (!inspectorEnabled) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const el = e.target;
+      const styles = window.getComputedStyle(el);
+      const rect = el.getBoundingClientRect();
+
+      const elementData = {
+        tag: el.tagName.toLowerCase(),
+        id: el.id,
+        classes: Array.from(el.classList),
+        dimensions: {
+          width: rect.width,
+          height: rect.height,
+          top: rect.top,
+          left: rect.left
+        },
+        styles: {
+          display: styles.display,
+          position: styles.position,
+          color: rgbToHex(styles.color),
+          backgroundColor: rgbToHex(styles.backgroundColor),
+          fontSize: styles.fontSize,
+          fontFamily: styles.fontFamily,
+          fontWeight: styles.fontWeight,
+          lineHeight: styles.lineHeight,
+          padding: styles.padding,
+          margin: styles.margin,
+          border: styles.border,
+          borderRadius: styles.borderRadius,
+          boxShadow: styles.boxShadow,
+          zIndex: styles.zIndex
+        }
+      };
+
+      displayOutput('inspector-output', elementData);
+      disableInspector();
+    }
+
+    // Extract everything
+    function extractAll() {
+      extractColors();
+      extractTypography();
+      extractSpacing();
+      extractLayout();
+
+      const completeData = {
+        timestamp: new Date().toISOString(),
+        url: window.location.href,
+        viewport: {
+          width: window.innerWidth,
+          height: window.innerHeight
+        },
+        ...allData
+      };
+
+      displayOutput('all-output', completeData);
+    }
+
+    // Copy all data
+    function copyAllData() {
+      const dataStr = JSON.stringify(allData, null, 2);
+      navigator.clipboard.writeText(dataStr).then(() => {
+        alert('Data copied to clipboard!');
+      });
+    }
+
+    // Display helper
+    function displayOutput(elementId, data) {
+      const outputEl = document.getElementById(elementId);
+      outputEl.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+      outputEl.classList.add('show');
+    }
+
+    // Auto-extract on load (optional)
+    // window.addEventListener('load', extractAll);
+  </script>
+
+  <div class="section">
+    <h2>Console Commands</h2>
+    <p>Copy and paste these into the browser console when viewing the dashboard:</p>
+    <pre>
+// Extract all colors
+(() => {
+  const colors = { text: new Set(), bg: new Set(), border: new Set() };
+  document.querySelectorAll('*').forEach(el => {
+    const s = getComputedStyle(el);
+    colors.text.add(s.color);
+    if (s.backgroundColor !== 'rgba(0, 0, 0, 0)') colors.bg.add(s.backgroundColor);
+    colors.border.add(s.borderColor);
+  });
+  console.log('Colors:', { 
+    text: [...colors.text], 
+    backgrounds: [...colors.bg], 
+    borders: [...colors.border] 
+  });
+})();
+
+// Extract typography
+(() => {
+  const fonts = new Set();
+  document.querySelectorAll('*').forEach(el => {
+    const s = getComputedStyle(el);
+    fonts.add(`${s.fontFamily} | ${s.fontSize} | ${s.fontWeight}`);
+  });
+  console.log('Typography:', [...fonts]);
+})();
+
+// Get element details (run after selecting element in inspector)
+(() => {
+  const el = $0; // $0 is the currently selected element in DevTools
+  const s = getComputedStyle(el);
+  console.log('Element Details:', {
+    tag: el.tagName,
+    classes: [...el.classList],
+    dimensions: el.getBoundingClientRect(),
+    color: s.color,
+    backgroundColor: s.backgroundColor,
+    fontSize: s.fontSize,
+    fontFamily: s.fontFamily,
+    fontWeight: s.fontWeight,
+    padding: s.padding,
+    margin: s.margin,
+    borderRadius: s.borderRadius,
+    boxShadow: s.boxShadow
+  });
+})();
+    </pre>
+  </div>
+</body>
+</html>
